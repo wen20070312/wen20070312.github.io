@@ -54,6 +54,15 @@
     status('正在准备资源加载通道…', 8);
     await registerRangeServiceWorker();
 
+    // 与 Java 运行时下载并行预热：只取 1 字节，但会触发 Service Worker
+    // 把完整 JAR 下载并缓存，后续所有 Range 读取都直接命中内存/缓存。
+    try {
+      fetch('bin/triplea.jar', { headers: { Range: 'bytes=0-0' } }).catch(function () {});
+      fetch('bin/preset.jar', { headers: { Range: 'bytes=0-0' } }).catch(function () {});
+    } catch (e) {
+      console.warn('[TripleA] 资源预热失败：', e);
+    }
+
     status('正在初始化 Java 25 浏览器运行时（首次需下载约 60MB）…', 15);
     await cheerpjInit({
       version: 25,
