@@ -1,0 +1,3 @@
+ww2v4|world_war_ii_v4|World War II v4|WW2v4.xml
+ww2v4|world_war_ii_v4|WW2v4 Six Army Free For All|WW2v4_Six_Army_Free_For_All.xml
+ww2v4|world_war_ii_v4|WW2v4 Six Army Free For All v2|WW2v4_Six_Army_Free_For_All_v2.xml
