@@ -30,9 +30,6 @@
       version: 25,
       status: 'default',
       clipboardMode: 'system',
-      // CheerpJ 会把 /app/... 解析到站点根目录；GitHub Pages 部署在子路径
-      // （/triplea-web/）下时必须显式指定文档基准，否则 JAR 会被请求到域名根而 404。
-      overrideDocumentBase: new URL('.', window.location.href).href,
       javaProperties: [
         'user.home=/files',
         'user.language=zh',
