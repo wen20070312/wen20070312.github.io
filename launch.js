@@ -31,11 +31,18 @@
     try {
       await navigator.serviceWorker.register('sw.js', { scope: './' });
       await navigator.serviceWorker.ready;
-      // 首次访问时 SW 可能尚未接管当前页面，等待其 claim 完成
+      // 首次访问时 SW 可能尚未接管当前页面，等它 claim 完成再继续
       if (!navigator.serviceWorker.controller) {
         await new Promise((resolve) => {
-          navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true });
-          setTimeout(resolve, 3000);
+          const timer = setTimeout(resolve, 8000);
+          navigator.serviceWorker.addEventListener(
+            'controllerchange',
+            () => {
+              clearTimeout(timer);
+              resolve();
+            },
+            { once: true }
+          );
         });
       }
     } catch (err) {

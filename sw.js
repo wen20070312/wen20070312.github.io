@@ -5,11 +5,16 @@
  * Fastly CDN 对同一个缓存条目并发返回多个 Range 区间时会出现区间错位，
  * CheerpJ 因此判定“服务器不支持 Range”而中止启动。
  *
- * 方案：把同源资源先完整下载一次并存入 Cache Storage，再按请求的 Range 头
- * 在本地切片返回 206。这样每次响应都严格对应请求区间，且全站只下载一次。
+ * 方案：把同源资源完整下载一次，存入 Cache Storage（跨会话复用）并在内存中保留
+ * Blob；之后所有 Range 请求都在本地切片返回 206，响应区间严格对应请求。
  */
 
 const CACHE_NAME = 'triplea-assets-v4';
+
+/** 内存中的完整 Blob，避免每个分块都从 Cache Storage 重新读取 42MB。 */
+const blobCache = new Map();
+/** 进行中的完整下载，避免并发分块重复下载。 */
+const pendingLoads = new Map();
 
 /** 需要由 SW 接管的资源（同源，相对部署目录）。 */
 function isManagedAsset(pathname) {
@@ -36,32 +41,53 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-/** 取回完整资源（带缓存）。 */
-async function fetchWholeAsset(url) {
-  const cache = await caches.open(CACHE_NAME);
-  const cached = await cache.match(url);
-  if (cached) {
-    return cached;
+/** 取回完整资源（Cache Storage + 内存 Blob 两级缓存）。 */
+async function loadWholeAsset(url) {
+  const key = url.toString();
+  if (blobCache.has(key)) {
+    return blobCache.get(key);
   }
-  const response = await fetch(url, { cache: 'reload' });
-  if (!response.ok) {
-    return response;
+  if (pendingLoads.has(key)) {
+    return pendingLoads.get(key);
   }
-  // 存一份完整副本，供后续 Range 切片使用
-  await cache.put(url, response.clone());
-  return response;
+
+  const task = (async () => {
+    const cache = await caches.open(CACHE_NAME);
+    let response = await cache.match(key);
+    if (!response) {
+      response = await fetch(key, { cache: 'reload' });
+      if (!response.ok) {
+        return { error: response };
+      }
+      await cache.put(key, response.clone());
+    }
+    const blob = await response.blob();
+    const entry = {
+      blob,
+      type: response.headers.get('content-type') || 'application/octet-stream'
+    };
+    blobCache.set(key, entry);
+    return entry;
+  })();
+
+  pendingLoads.set(key, task);
+  try {
+    return await task;
+  } finally {
+    pendingLoads.delete(key);
+  }
 }
 
 /** 按 Range 头切片返回。 */
 async function serveWithRange(request, url) {
-  const response = await fetchWholeAsset(url);
-  if (!response.ok) {
-    return response;
+  const entry = await loadWholeAsset(url);
+  if (entry.error) {
+    return entry.error;
   }
-  const blob = await response.blob();
-  const rangeHeader = request.headers.get('range');
-  const type = response.headers.get('content-type') || 'application/octet-stream';
+  const blob = entry.blob;
+  const type = entry.type;
   const total = blob.size;
+  const rangeHeader = request.headers.get('range');
 
   if (!rangeHeader) {
     return new Response(blob, {
