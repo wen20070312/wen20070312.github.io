@@ -4,7 +4,12 @@
 
 ## 在线游玩
 
-GitHub Pages：<https://wen20070312.github.io/triplea-web/>
+**主站（推荐）：<https://wen20070312.github.io/>**
+
+本站源码镜像：<https://github.com/wen20070312/triplea-web>
+（部署仓库：<https://github.com/wen20070312/wen20070312.github.io>）
+
+> 为什么主站在域名根：CheerpJ 5.1 会把 `/app/xxx` 固定解析到**站点根路径**，在 GitHub Pages 项目子路径（`/triplea-web/`）下会导致 JAR 404。因此部署到用户站点仓库 `wen20070312.github.io`，路径映射才正确。`/triplea-web/` 现为自动跳转页。
 
 ## 已包含内容
 
