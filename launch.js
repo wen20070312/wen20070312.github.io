@@ -24,7 +24,29 @@
     console.error('[TripleA]', err);
   }
 
+  async function registerRangeServiceWorker() {
+    if (!('serviceWorker' in navigator)) {
+      return;
+    }
+    try {
+      await navigator.serviceWorker.register('sw.js', { scope: './' });
+      await navigator.serviceWorker.ready;
+      // 首次访问时 SW 可能尚未接管当前页面，等待其 claim 完成
+      if (!navigator.serviceWorker.controller) {
+        await new Promise((resolve) => {
+          navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true });
+          setTimeout(resolve, 3000);
+        });
+      }
+    } catch (err) {
+      console.warn('[TripleA] Range Service Worker 注册失败，将直连服务器：', err);
+    }
+  }
+
   async function main() {
+    status('正在准备资源加载通道…', 8);
+    await registerRangeServiceWorker();
+
     status('正在初始化 Java 25 浏览器运行时（首次需下载约 60MB）…', 15);
     await cheerpjInit({
       version: 25,
